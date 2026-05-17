@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from 'uuid';
-import { getRandomWord } from './words.js';
+import { getRandomWord, getWordCategory } from './words.js';
 
 // In-memory game store
 const rooms = new Map();
@@ -52,7 +52,7 @@ export function joinRoom(roomId, playerName, socketId) {
     return { error: 'Xona topilmadi' };
   }
   
-  if (room.status !== 'waiting') {
+  if (room.status !== 'waiting' && room.status !== 'finished') {
     return { error: "O'yin allaqachon boshlangan" };
   }
   
@@ -89,10 +89,21 @@ export function startGame(roomId, playerId) {
   if (!room) return { error: 'Xona topilmadi' };
   if (room.hostId !== playerId) return { error: "Faqat xona egasi o'yinni boshlashi mumkin" };
   if (room.players.size < 3) return { error: "Kamida 3 ta ishtirokchi kerak" };
-  if (room.status !== 'waiting') return { error: "O'yin allaqachon boshlangan" };
+  if (room.status !== 'waiting' && room.status !== 'finished') return { error: "O'yinni boshlab bo'lmaydi" };
+  
+  // Barcha o'yinchilarning parametrlarini yangi raund uchun tozalash
+  room.votes = new Map();
+  for (const [, player] of room.players) {
+    player.role = null;
+    player.word = null;
+    player.votedFor = null;
+    player.votesReceived = 0;
+    player.isEliminated = false;
+  }
   
   // Random so'z tanlash
   const word = getRandomWord();
+  const category = getWordCategory(word);
   room.word = word;
   room.status = 'playing';
   
@@ -106,7 +117,7 @@ export function startGame(roomId, playerId) {
   for (const [id, player] of room.players) {
     if (id === imposterId) {
       player.role = 'imposter';
-      player.word = '🕵️ IMPOSTER';
+      player.word = `🕵️ IMPOSTER (Mavzu: ${category})`;
     } else {
       player.role = 'player';
       player.word = word;

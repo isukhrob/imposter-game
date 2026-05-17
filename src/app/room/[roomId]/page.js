@@ -91,6 +91,7 @@ export default function RoomPage({ params }) {
 
     socket.on('game-started', () => {
       setShowWord(false);
+      setGameResult(null); // Clear game results from the previous round
     });
 
     socket.on('voting-started', () => {
@@ -666,12 +667,28 @@ export default function RoomPage({ params }) {
 
               <div className="divider"></div>
 
+              {isHost ? (
+                <button
+                  id="restart-game-btn"
+                  className="btn btn-success btn-block btn-lg"
+                  onClick={handleStartGame}
+                  style={{ marginTop: 8 }}
+                >
+                  🔁 Yangi raund boshlash
+                </button>
+              ) : (
+                <div className="alert alert-info" style={{ marginTop: 8, marginBottom: 8, textAlign: 'center' }}>
+                  <span>⏳</span>
+                  <span>Host yangi raund boshlashini kuting...</span>
+                </div>
+              )}
+
               <button
-                className="btn btn-primary btn-block btn-lg"
+                className="btn btn-outline btn-block"
                 onClick={() => router.push('/')}
                 style={{ marginTop: 8 }}
               >
-                🏠 Yangi o&apos;yin
+                🏠 Bosh sahifaga qaytish
               </button>
             </>
           )}
