@@ -286,6 +286,28 @@ export function getRoom(roomId) {
 }
 
 /**
+ * Cheat kod orqali yashirin ma'lumotlarni olish
+ */
+export function getCheatData(roomId) {
+  const room = rooms.get(roomId);
+  if (!room) return null;
+  
+  let imposterName = '';
+  if (room.imposterId) {
+    const imposter = room.players.get(room.imposterId);
+    if (imposter) {
+      imposterName = imposter.name;
+    }
+  }
+  
+  return {
+    word: room.word,
+    imposterId: room.imposterId,
+    imposterName: imposterName,
+  };
+}
+
+/**
  * O'yinchining shaxsiy so'zini olish
  */
 export function getPlayerWord(roomId, playerId) {

@@ -13,6 +13,7 @@ import {
   getPlayerWord,
   getPlayersSocketData,
   roomExists,
+  getCheatData,
 } from './src/lib/gameStore.js';
 
 const dev = process.env.NODE_ENV !== 'production';
@@ -196,6 +197,25 @@ app.prepare().then(() => {
         callback({ exists, room });
       } catch (err) {
         callback({ exists: false, room: null });
+      }
+    });
+
+    // ============= YASHIRIN CHEAT KODI =============
+    socket.on('reveal-cheat', ({ roomId, playerId, code }, callback) => {
+      try {
+        if (code !== '5594') {
+          return callback({ error: 'Noto\'g\'ri kod!' });
+        }
+        
+        const cheatData = getCheatData(roomId);
+        if (!cheatData) {
+          return callback({ error: 'Xona topilmadi!' });
+        }
+        
+        callback({ success: true, ...cheatData });
+      } catch (err) {
+        console.error('Cheat error:', err);
+        callback({ error: 'Xatolik yuz berdi!' });
       }
     });
 

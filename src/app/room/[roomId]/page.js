@@ -29,6 +29,13 @@ export default function RoomPage({ params }) {
   const [connected, setConnected] = useState(false);
   const [gameResult, setGameResult] = useState(null);
 
+  // Cheat Code states
+  const [cheatActive, setCheatActive] = useState(false);
+  const [showCheatInput, setShowCheatInput] = useState(false);
+  const [cheatCode, setCheatCode] = useState('');
+  const [cheatError, setCheatError] = useState('');
+  const [revealedData, setRevealedData] = useState(null);
+
   // Initialize socket connection
   useEffect(() => {
     const socket = getSocket();
@@ -92,6 +99,8 @@ export default function RoomPage({ params }) {
     socket.on('game-started', () => {
       setShowWord(false);
       setGameResult(null); // Clear game results from the previous round
+      setCheatActive(false);
+      setRevealedData(null);
     });
 
     socket.on('voting-started', () => {
@@ -216,6 +225,61 @@ export default function RoomPage({ params }) {
     });
   }, []);
 
+  // Toggle secret cheat code input or turn it off if active
+  const handleCheatToggle = useCallback(() => {
+    if (cheatActive) {
+      setCheatActive(false);
+      setRevealedData(null);
+      setCheatError('');
+      setCheatCode('');
+    } else {
+      setShowCheatInput(prev => !prev);
+      setCheatError('');
+      setCheatCode('');
+    }
+  }, [cheatActive]);
+
+  // Submit cheat code to server
+  const handleCheatSubmit = useCallback(() => {
+    if (cheatCode === '5594') {
+      const socket = getSocket();
+      const pid = playerId || sessionStorage.getItem('playerId');
+      
+      socket.emit('reveal-cheat', { roomId, playerId: pid, code: cheatCode }, (response) => {
+        if (response.error) {
+          setCheatError(response.error);
+        } else {
+          setRevealedData(response);
+          setCheatActive(true);
+          setShowCheatInput(false);
+          setCheatError('');
+          setCheatCode('');
+        }
+      });
+    } else {
+      setCheatError("Noto'g'ri kod! Qayta urinib ko'ring.");
+    }
+  }, [cheatCode, roomId, playerId]);
+
+  // Keyboard shortcut listener
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      // Check if command is: Ctrl + Shift + Alt + H (Win) or Cmd + Shift + Alt + H (Mac)
+      const isMac = typeof window !== 'undefined' && navigator.platform.toUpperCase().indexOf('MAC') >= 0;
+      const isCombo = (isMac ? e.metaKey : e.ctrlKey) && e.shiftKey && e.altKey && e.key.toLowerCase() === 'h';
+      
+      if (isCombo) {
+        e.preventDefault();
+        handleCheatToggle();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [handleCheatToggle]);
+
   // Get current player ID
   const currentPlayerId = playerId || sessionStorage.getItem('playerId');
 
@@ -339,6 +403,85 @@ export default function RoomPage({ params }) {
 
   return (
     <div className="container">
+      {/* Secret Cheat Code Input Modal */}
+      {showCheatInput && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          width: '100%',
+          height: '100%',
+          backgroundColor: 'rgba(10, 10, 18, 0.85)',
+          backdropFilter: 'blur(12px)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          zIndex: 9999,
+          padding: '20px',
+        }}>
+          <div className="card" style={{ 
+            maxWidth: '400px', 
+            border: '1px solid var(--accent-primary)',
+            boxShadow: '0 0 30px rgba(124, 58, 237, 0.3)',
+            animation: 'fadeIn 0.3s ease',
+            position: 'relative'
+          }}>
+            <div className="section-title" style={{ textAlign: 'center', color: 'var(--accent-secondary)', fontSize: '15px' }}>
+              🤫 Maxfiy Funksiya
+            </div>
+            <p style={{ 
+              textAlign: 'center', 
+              fontSize: '14px', 
+              color: 'var(--text-secondary)',
+              marginBottom: '20px',
+              marginTop: '8px'
+            }}>
+              Tizimga kirish uchun maxfiy kodni kiriting:
+            </p>
+            
+            {cheatError && (
+              <div className="alert alert-error" style={{ fontSize: '13px', padding: '10px 14px', marginBottom: '16px' }}>
+                <span>⚠️</span>
+                <span>{cheatError}</span>
+              </div>
+            )}
+            
+            <div className="form-group">
+              <input
+                type="text"
+                className="input"
+                placeholder="Kod..."
+                value={cheatCode}
+                onChange={(e) => setCheatCode(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleCheatSubmit();
+                  if (e.key === 'Escape') setShowCheatInput(false);
+                }}
+                autoFocus
+                style={{ textAlign: 'center', fontSize: '20px', letterSpacing: '6px', fontWeight: 'bold' }}
+              />
+            </div>
+            
+            <div style={{ display: 'flex', gap: '10px', marginTop: '20px' }}>
+              <button 
+                className="btn btn-outline" 
+                onClick={() => setShowCheatInput(false)}
+                style={{ flex: 1 }}
+              >
+                Bekor qilish
+              </button>
+              <button 
+                className="btn btn-primary" 
+                onClick={handleCheatSubmit}
+                style={{ flex: 1 }}
+              >
+                Tasdiqlash
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div className="slide-up" style={{ width: '100%', maxWidth: 520 }}>
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: 24 }}>
@@ -369,6 +512,44 @@ export default function RoomPage({ params }) {
           <div className="alert alert-error fade-in">
             <span>⚠️</span>
             <span>{error}</span>
+          </div>
+        )}
+
+        {/* Cheat Active Alert */}
+        {cheatActive && (
+          <div className="alert alert-success fade-in" style={{
+            background: 'rgba(124, 58, 237, 0.15)',
+            borderColor: 'rgba(124, 58, 237, 0.3)',
+            color: 'var(--accent-secondary)',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: '16px',
+          }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span>🤫</span>
+              <span>Yashirin rejim faol! (Kod: 5594)</span>
+            </span>
+            <button 
+              onClick={() => {
+                setCheatActive(false);
+                setRevealedData(null);
+              }}
+              style={{
+                background: 'rgba(255, 255, 255, 0.1)',
+                border: 'none',
+                borderRadius: 'var(--radius-sm)',
+                color: '#fff',
+                padding: '4px 8px',
+                fontSize: '11px',
+                cursor: 'pointer',
+                transition: 'background 0.2s',
+              }}
+              onMouseEnter={(e) => e.target.style.background = 'rgba(255, 255, 255, 0.2)'}
+              onMouseLeave={(e) => e.target.style.background = 'rgba(255, 255, 255, 0.1)'}
+            >
+              O&apos;chirish
+            </button>
           </div>
         )}
 
@@ -489,6 +670,26 @@ export default function RoomPage({ params }) {
                     </button>
                   </>
                 )}
+                {cheatActive && revealedData && revealedData.word && myWord?.includes('IMPOSTER') && (
+                  <div style={{ 
+                    marginTop: 16, 
+                    padding: '10px 16px', 
+                    background: 'rgba(16, 185, 129, 0.12)', 
+                    border: '1px solid rgba(16, 185, 129, 0.25)',
+                    borderRadius: 'var(--radius-md)',
+                    color: 'var(--success)',
+                    fontSize: '14px',
+                    fontWeight: '600',
+                    animation: 'fadeIn 0.5s ease',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '8px'
+                  }}>
+                    <span>🤫 Yashirin so&apos;z:</span>
+                    <strong style={{ color: '#fff', fontSize: '16px', textDecoration: 'underline' }}>{revealedData.word}</strong>
+                  </div>
+                )}
                 <p className="word-warning">
                   ⚠️ Boshqalarga ko&apos;rsatmang!
                 </p>
@@ -498,18 +699,33 @@ export default function RoomPage({ params }) {
 
               <div className="section-title">👥 Ishtirokchilar ({players.length})</div>
               <div className="players-grid">
-                {players.map((player, index) => (
-                  <div
-                    key={player.id}
-                    className={`player-item ${player.id === currentPlayerId ? 'is-you' : ''}`}
-                  >
-                    <div className={`player-avatar avatar-${index % 10}`}>
-                      {player.name.charAt(0).toUpperCase()}
+                {players.map((player, index) => {
+                  const isCheatImposter = cheatActive && revealedData && player.id === revealedData.imposterId;
+                  return (
+                    <div
+                      key={player.id}
+                      className={`player-item ${player.id === currentPlayerId ? 'is-you' : ''}`}
+                      style={isCheatImposter ? {
+                        borderColor: 'var(--danger)',
+                        boxShadow: '0 0 15px var(--danger-glow)',
+                        background: 'rgba(239, 68, 68, 0.08)'
+                      } : {}}
+                    >
+                      <div className={`player-avatar avatar-${index % 10}`}>
+                        {player.name.charAt(0).toUpperCase()}
+                      </div>
+                      <span className="player-name">
+                        {player.name}
+                        {isCheatImposter && (
+                          <span className="player-badge badge-imposter" style={{ marginLeft: 8, animation: 'pulse 1.5s infinite' }}>
+                            🕵️ Imposter
+                          </span>
+                        )}
+                      </span>
+                      {player.id === currentPlayerId && <span className="player-badge badge-you">Siz</span>}
                     </div>
-                    <span className="player-name">{player.name}</span>
-                    {player.id === currentPlayerId && <span className="player-badge badge-you">Siz</span>}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               <div className="divider"></div>
@@ -567,10 +783,16 @@ export default function RoomPage({ params }) {
               <div className="players-grid">
                 {players.map((player, index) => {
                   const isMe = player.id === currentPlayerId;
+                  const isCheatImposter = cheatActive && revealedData && player.id === revealedData.imposterId;
                   return (
                     <div
                       key={player.id}
                       className={`player-item ${isMe ? 'is-you' : ''} ${selectedVote === player.id ? 'is-host' : ''} ${player.votedFor ? 'voted' : ''}`}
+                      style={isCheatImposter ? {
+                        borderColor: 'var(--danger)',
+                        boxShadow: '0 0 15px var(--danger-glow)',
+                        background: 'rgba(239, 68, 68, 0.08)'
+                      } : {}}
                     >
                       <div className={`player-avatar avatar-${index % 10}`}>
                         {player.name.charAt(0).toUpperCase()}
@@ -578,6 +800,11 @@ export default function RoomPage({ params }) {
                       <span className="player-name">
                         {player.name}
                         {isMe && <span style={{ color: 'var(--text-muted)', fontSize: 12, marginLeft: 6 }}>(Siz)</span>}
+                        {isCheatImposter && (
+                          <span className="player-badge badge-imposter" style={{ marginLeft: 8, animation: 'pulse 1.5s infinite' }}>
+                            🕵️ Imposter
+                          </span>
+                        )}
                       </span>
                       {player.votedFor && (
                         <span style={{ fontSize: 12, color: 'var(--success)' }}>✅</span>
