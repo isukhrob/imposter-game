@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback, use } from 'react';
+import { useState, useEffect, useCallback, use, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { getSocket } from '@/lib/socketClient';
 
@@ -225,6 +225,9 @@ export default function RoomPage({ params }) {
     });
   }, []);
 
+  const logoClickTimeoutRef = useRef(null);
+  const logoClickCountRef = useRef(0);
+
   // Toggle secret cheat code input or turn it off if active
   const handleCheatToggle = useCallback(() => {
     if (cheatActive) {
@@ -238,6 +241,24 @@ export default function RoomPage({ params }) {
       setCheatCode('');
     }
   }, [cheatActive]);
+
+  // Click handler for 3 fast clicks on logo emoji
+  const handleLogoClick = useCallback(() => {
+    logoClickCountRef.current += 1;
+    
+    if (logoClickTimeoutRef.current) {
+      clearTimeout(logoClickTimeoutRef.current);
+    }
+    
+    if (logoClickCountRef.current === 3) {
+      logoClickCountRef.current = 0;
+      handleCheatToggle();
+    } else {
+      logoClickTimeoutRef.current = setTimeout(() => {
+        logoClickCountRef.current = 0;
+      }, 500);
+    }
+  }, [handleCheatToggle]);
 
   // Submit cheat code to server
   const handleCheatSubmit = useCallback(() => {
@@ -261,25 +282,6 @@ export default function RoomPage({ params }) {
     }
   }, [cheatCode, roomId, playerId]);
 
-  // Keyboard shortcut listener
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      // Check if command is: Ctrl + Shift + Alt + H (Win) or Cmd + Shift + Alt + H (Mac)
-      const isMac = typeof window !== 'undefined' && navigator.platform.toUpperCase().indexOf('MAC') >= 0;
-      const isCombo = (isMac ? e.metaKey : e.ctrlKey) && e.shiftKey && e.altKey && e.key.toLowerCase() === 'h';
-      
-      if (isCombo) {
-        e.preventDefault();
-        handleCheatToggle();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [handleCheatToggle]);
-
   // Get current player ID
   const currentPlayerId = playerId || sessionStorage.getItem('playerId');
 
@@ -301,7 +303,13 @@ export default function RoomPage({ params }) {
       <div className="container">
         <div className="slide-up">
           <div className="logo">
-            <span className="logo-icon">🎭</span>
+            <span 
+              className="logo-icon" 
+              onClick={handleLogoClick}
+              style={{ cursor: 'pointer', userSelect: 'none' }}
+            >
+              🎭
+            </span>
             <h1>IMPOSTER</h1>
           </div>
           <div className="card" style={{ textAlign: 'center' }}>
@@ -324,7 +332,13 @@ export default function RoomPage({ params }) {
       <div className="container">
         <div className="slide-up">
           <div className="logo">
-            <span className="logo-icon">🎭</span>
+            <span 
+              className="logo-icon" 
+              onClick={handleLogoClick}
+              style={{ cursor: 'pointer', userSelect: 'none' }}
+            >
+              🎭
+            </span>
             <h1>IMPOSTER</h1>
             <p>Xonaga qo&apos;shilish</p>
           </div>
@@ -485,7 +499,12 @@ export default function RoomPage({ params }) {
       <div className="slide-up" style={{ width: '100%', maxWidth: 520 }}>
         {/* Header */}
         <div style={{ textAlign: 'center', marginBottom: 24 }}>
-          <span style={{ fontSize: 36 }}>🎭</span>
+          <span 
+            onClick={handleLogoClick} 
+            style={{ fontSize: 36, cursor: 'pointer', userSelect: 'none' }}
+          >
+            🎭
+          </span>
           <h2 style={{ 
             fontFamily: "'Outfit', sans-serif",
             fontSize: 24, 
